@@ -88,6 +88,10 @@ Example output:
     client restarted
 ```
 
+## Portable build with the patch baked in
+
+Want a single ZIP / folder that already has the bypass applied (no need to run `bypass.py` after every update)? Apply [`patches/discordphoenixpatcher-expiry-bypass.patch`](patches/discordphoenixpatcher-expiry-bypass.patch) to `Vendicated/DiscordPhoenixPatcher` and build with `patchDesktop.ts --force --output patched.zip`. See [docs/portable-build.md](docs/portable-build.md) for the full Windows/Linux/macOS instructions.
+
 ## Typical workflow with DiscordPhoenixPatcher
 
 After every `patchDesktop.ts --force` (which replaces the executable with a fresh expired-soon build), re-apply the bypass:
