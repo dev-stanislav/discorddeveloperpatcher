@@ -90,7 +90,9 @@ Example output:
 
 ## Portable build with the patch baked in
 
-Want a single ZIP / folder that already has the bypass applied (no need to run `bypass.py` after every update)? Apply [`patches/discordphoenixpatcher-expiry-bypass.patch`](patches/discordphoenixpatcher-expiry-bypass.patch) to `Vendicated/DiscordPhoenixPatcher` and build with `patchDesktop.ts --force --output patched.zip`. See [docs/portable-build.md](docs/portable-build.md) for the full Windows/Linux/macOS instructions.
+A prebuilt **patched portable ZIP for Windows x64** is available in [Releases](https://github.com/dev-stanislav/discorddeveloperpatcher/releases/latest) — unzip and launch `DiscordDevelopment.exe`, no extra steps.
+
+Want to build it yourself for any platform (no need to run `bypass.py` after every update)? Apply [`patches/discordphoenixpatcher-expiry-bypass.patch`](patches/discordphoenixpatcher-expiry-bypass.patch) to `Vendicated/DiscordPhoenixPatcher` and build with `patchDesktop.ts --force --output patched.zip`. See [docs/portable-build.md](docs/portable-build.md) for the full Windows/Linux/macOS instructions.
 
 ## Typical workflow with DiscordPhoenixPatcher
 
