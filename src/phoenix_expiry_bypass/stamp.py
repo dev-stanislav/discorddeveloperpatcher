@@ -23,7 +23,7 @@ STAMP_LENGTH = 10
 # Lookahead keeps matches zero-width so overlapping 40-hex alignments are all tried
 # (the preceding integrated timestamp can end in a hex digit).
 _RELEASE_BLOB = re.compile(
-    rb"(?=([0-9a-f]{40})([0-9]{10})[0-9a-f]{1,32}env[0-9]{8}release/)"
+    rb"(?=([0-9a-f]{40})([0-9]{10})[0-9a-f]{1,32}env([0-9]{8})release/)"
 )
 
 # Sentry-style release string printed at startup:
@@ -51,7 +51,7 @@ class StampMatch:
     offset: int
     timestamp: int
     strategy: str
-    dev_timestamp: int | None = None
+    reference_timestamp: int | None = None
 
     @property
     def raw(self) -> bytes:
@@ -82,13 +82,40 @@ def _parse_dev_time(match: re.Match[bytes]) -> int | None:
 def _candidates(data: bytes) -> list[StampMatch]:
     found: list[StampMatch] = []
 
-    # Strategy 1: exact release_version blob (most reliable, unique).
+    # Strategy 1: exact release_version blob, cross-checked against its env<YYYYMMDD>
+    # release date. Overlapping hex alignments can produce plausible 10-digit runs;
+    # only the real commit_time matches the release date. If the binary was already
+    # patched to a future timestamp, accept a unique plausible future value instead.
+    near_release: list[StampMatch] = []
+    future: list[StampMatch] = []
+    best_per_blob: dict[int, StampMatch] = {}
     for m in _RELEASE_BLOB.finditer(data):
         ts = int(m.group(2))
-        if valid_epoch(ts):
-            found.append(StampMatch(m.start(2), ts, "release-blob"))
-    if found:
-        return found
+        try:
+            env_ts = int(
+                _dt.datetime.strptime(m.group(3).decode("ascii"), "%Y%m%d")
+                .replace(tzinfo=_dt.timezone.utc)
+                .timestamp()
+            )
+        except ValueError:
+            continue
+        if not valid_epoch(ts):
+            continue
+        match = StampMatch(m.start(2), ts, "release-blob", env_ts)
+        key = m.start(3)
+        prev = best_per_blob.get(key)
+        if prev is None or abs(ts - env_ts) < abs(prev.timestamp - env_ts):
+            best_per_blob[key] = match
+    for match in best_per_blob.values():
+        ref = match.reference_timestamp or 0
+        if abs(match.timestamp - ref) <= 90 * 86400:
+            near_release.append(match)
+        elif ref < match.timestamp <= ref + 30 * 365 * 86400:
+            future.append(match)
+    if near_release:
+        return near_release
+    if future:
+        return future
 
     # Strategy 2: Sentry dev release string + nearest <sha><commit_time> pair.
     # Cross-check that the timestamp is within 90 days of the release date.

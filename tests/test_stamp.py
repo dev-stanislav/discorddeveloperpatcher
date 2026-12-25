@@ -11,7 +11,7 @@ from phoenix_expiry_bypass.stamp import (
     valid_epoch,
 )
 
-from .helpers import make_fixture
+from .helpers import NEW_LAYOUT_BLOB, make_fixture
 
 NEW_TS = 1893456000  # 2030-01-01T00:00:00Z
 
@@ -30,7 +30,7 @@ class StampTests(unittest.TestCase):
         match = detect_stamp(data)
         self.assertEqual(match.timestamp, 1797012615)
         self.assertEqual(match.strategy, "dev-release")
-        self.assertEqual(match.dev_timestamp, 1797012615)
+        self.assertEqual(match.reference_timestamp, 1797012615)
 
     def test_detect_on_macho_and_elf_fixtures(self):
         for magic in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
@@ -48,12 +48,25 @@ class StampTests(unittest.TestCase):
         self.assertEqual(detect_stamp(patched).timestamp, NEW_TS)
         self.assertEqual(detect_stamp(patched).utc, "2030-01-01T00:00:00Z")
 
+    def test_overlapping_alignment_disambiguated_by_release_date(self):
+        data = b"MZ" + b"\x00" * 512 + NEW_LAYOUT_BLOB + b"\x00" * 512
+        match = detect_stamp(data)
+        self.assertEqual(match.timestamp, 1797742797)
+        self.assertEqual(match.utc, "2026-12-20T04:59:57Z")
+        self.assertEqual(match.reference_timestamp, 1797724800)
+
+    def test_already_patched_future_stamp_is_detected(self):
+        data = patch_bytes(make_fixture(), detect_stamp(make_fixture()), NEW_TS)
+        match = detect_stamp(data)
+        self.assertEqual(match.timestamp, NEW_TS)
+        self.assertEqual(patch_bytes(data, match, NEW_TS), data)
+
     def test_missing_stamp_raises(self):
         with self.assertRaises(StampNotFoundError):
             detect_stamp(b"MZ" + os.urandom(8192))
 
     def test_ambiguous_stamp_raises(self):
-        data = make_fixture(1797012615) + make_fixture(1700000000)
+        data = make_fixture(1797012615) + make_fixture(1797019999)
         with self.assertRaises(AmbiguousStampError):
             detect_stamp(data)
 
